@@ -148,3 +148,18 @@ ____
 ## License
 
 This repository is under the MIT license. You are free to use the code of this application as a skeleton for your application. For more information, see [LICENSE](./LICENSE).
+
+## Ownership and disclaimer
+
+This repository is owned and maintained by the SignNow Integrations team.
+
+This repository is maintained primarily for internal use. While we strive to keep our dependencies secure and up to date for our own requirements, this project is provided to the community "as is" without any warranties. Users who choose to fork or use this code in their own environments do so at their own risk and are responsible for their own security audits and dependency management. We disclaim all liability for any vulnerabilities or issues arising from third-party implementations.
+
+## Contributing: secret scanning
+
+This repository uses a [GitLeaks](https://github.com/gitleaks/gitleaks) pre-commit hook that blocks a commit when it contains a secret. Install it once in your clone:
+
+```bash
+pip install pre-commit
+pre-commit install
+```

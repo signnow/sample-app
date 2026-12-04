@@ -1,0 +1,9 @@
+# GitLeaks configuration: the default rules, plus one allowlisted value.
+# SN_API_BASIC_TOKEN in .env.example is a documented placeholder, not a credential:
+# it is base64 of "signNow API sample App v1.0" and the README prints it.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Documented placeholder basic token (base64 of 'signNow API sample App v1.0')"
+regexes = ['''c2lnbk5vdyBBUEkgc2FtcGxlIEFwcCB2MS4w(Cg==)?''']
