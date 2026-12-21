@@ -1,6 +1,6 @@
 # Embedded Sender With Form DG
 
-This sample demonstrates how to create a streamlined document signing workflow for ISV (Independent Software Vendor) applications using SignNow SDK. The sample shows how to collect user information through a custom form, create a document group from a template, populate fields with user data, send the document for signing using embedded sending, and then proceed directly to signing with limited token authentication.
+This sample demonstrates how to create a streamlined document signing workflow for ISV (Independent Software Vendor) applications using SignNow SDK. The sample shows how to collect user information through a custom form, create a document group from a template, populate fields with user data, use embedded sending to prepare the document group, and then track status and download the completed document group.
 
 ## Use Case Overview
 
@@ -32,7 +32,7 @@ This approach is ideal for applications that want to provide seamless document s
 ### Step 3: Embedded Sending
 - User is redirected to SignNow embedded sending interface
 - User can review and configure the document for sending
-- After completing embedded sending, user is redirected directly to status page
+- After completing embedded sending, user is redirected directly to the status page
 
 ### Step 4: Status Tracking
 - User can view the current status of the document group
@@ -76,7 +76,6 @@ Form Page → Embedded Sending → Status Page
 | Field population | Backend SDK document update | `updateDocumentFields()` in SampleController.php |
 | Recipient addition | Backend SDK recipient management | `updateDocumentGroupRecipients()` in SampleController.php |
 | Embedded sending creation | Backend SDK embedded sending | `createEmbeddedSendingUrl()` in SampleController.php |
-| Status tracking | Backend SDK status API | `getDocumentGroupStatus()` in SampleController.php |
 | Invite status tracking | Backend SDK invite API | `getInviteStatus()` and `getDocumentGroupSignersStatus()` in SampleController.php |
 | Document download | Backend SDK download API | `downloadDocumentGroup()` and `downloadDocumentGroupFile()` in SampleController.php |
 
@@ -142,7 +141,6 @@ SIGNNOW_PASSWORD=your_password
 - `SignNow\Api\DocumentField\Request\DocumentPrefillPut` - Update document fields
 - `SignNow\Api\DocumentGroup\Request\DocumentGroupRecipientsPut` - Update document group recipients
 - `SignNow\Api\EmbeddedSending\Request\DocumentGroupEmbeddedSendingLinkPost` - Create embedded sending
-- `SignNow\Api\Auth\Request\TokenPost` - Generate limited scope tokens
 - `SignNow\Api\DocumentGroup\Request\DocumentGroupGet` - Get document group status
 - `SignNow\Api\DocumentGroup\Request\DownloadDocumentGroupPost` - Download document group
 - `SignNow\Api\DocumentGroupInvite\Request\GroupInviteGet` - Get invite status for document group
@@ -186,15 +184,10 @@ $documentGroupId = $response->getData()->getUniqueId();
 
 ### Field Population
 ```php
-// Try to fill "CustomerName" field first, then "CustomerFN" as fallback
-if (in_array('CustomerName', $existingFields)) {
+// Fill the "Name" field if it exists
+if (in_array('Name', $existingFields)) {
     $fieldValues->add(new FieldValue(
-        fieldName: 'CustomerName',
-        prefilledText: $name
-    ));
-} elseif (in_array('CustomerFN', $existingFields)) {
-    $fieldValues->add(new FieldValue(
-        fieldName: 'CustomerFN',
+        fieldName: 'Name',
         prefilledText: $name
     ));
 }
@@ -203,27 +196,38 @@ if (in_array('CustomerName', $existingFields)) {
 ### Recipient Update with Different Emails
 ```php
 // Assign email based on recipient role/name
-$emailToUse = $customerEmail; // Default to customer email
-if ($recipientName === 'Prepare Contract') {
-    $emailToUse = $preparerEmail; // Use config email for "Prepare Contract"
-} elseif ($recipientName === 'Customer to Sign') {
-    $emailToUse = $customerEmail; // Use form email for "Customer to Sign"
+if ($recipientName === 'Contract Preparer') {
+    // Leave email empty to set during embedded sending
+    $updatedRecipients[] = new Recipient(
+        name: $recipientName,
+        email: '',
+        order: 1,
+        documents: $requestDocumentCollection
+    );
+} elseif ($recipientName === 'Borrower') {
+    // Use form email for Borrower
+    $updatedRecipients[] = new Recipient(
+        name: $recipientName,
+        email: $customerEmail,
+        order: 2,
+        documents: $requestDocumentCollection
+    );
+} else {
+    $updatedRecipients[] = new Recipient(
+        name: $recipientName,
+        email: '',
+        order: 3,
+        documents: $requestDocumentCollection
+    );
 }
-
-$updatedRecipients[] = new Recipient(
-    name: $recipientName,
-    email: $emailToUse,
-    order: $recipient->getOrder(),
-    documents: $requestDocumentCollection
-);
 ```
 
 ### Embedded Sending
 ```php
-// Create embedded sending URL with redirect to signing page
+// Create embedded sending URL with redirect to status page
 $redirectUrl = config('app.url') . '/samples/EmbeddedSenderWithFormDG?' . 
     http_build_query([
-        'page' => 'signing-page',
+        'page' => 'status-page',
         'document_group_id' => $documentGroupId,
     ]);
 

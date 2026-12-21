@@ -227,6 +227,20 @@ class SampleController implements SampleControllerInterface
         return ['success' => true];
     }
 
+    /**
+     * Update a document group's recipients, setting recipient emails based on role/name and preserving document assignments.
+     *
+     * Retrieves current recipients for the given document group, replaces each recipient's email with the provided
+     * customer or preparer email depending on the recipient name ("Prepare Contract" uses $preparerEmail; otherwise
+     * uses $customerEmail), preserves each recipient's document list and assigns order based on iteration, then sends
+     * the updated recipients to the API.
+     *
+     * @param ApiClient $apiClient SignNow API client used to fetch and update document group recipients.
+     * @param string $documentGroupId Identifier of the document group to update.
+     * @param string $customerEmail Email address to assign to customer-facing recipients (e.g., "Customer to Sign").
+     * @param string $preparerEmail Email address to assign to the preparer recipient ("Prepare Contract").
+     * @return array ['success' => true] on successful update.
+     */
     private function updateDocumentGroupRecipients(
         ApiClient $apiClient,
         string $documentGroupId,
@@ -239,7 +253,7 @@ class SampleController implements SampleControllerInterface
 
         // Create updated recipients with different email addresses based on role
         $updatedRecipients = [];
-        foreach ($currentRecipients as $recipient) {
+        foreach ($currentRecipients as $i => $recipient) {
             $recipientName = $recipient->getName();
 
             // Convert Response DocumentCollection to Request DocumentCollection
@@ -266,7 +280,7 @@ class SampleController implements SampleControllerInterface
             $updatedRecipients[] = new Recipient(
                 name: $recipientName,
                 email: $emailToUse,
-                order: $recipient->getOrder(),
+                order: $i + 1,
                 documents: $requestDocumentCollection
             );
         }

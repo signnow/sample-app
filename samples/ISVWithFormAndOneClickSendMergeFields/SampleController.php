@@ -43,8 +43,14 @@ class SampleController implements SampleControllerInterface
     /**
      * Document Group Template ID (DGT ID) for cloning a document group.
      */
-    private const DOCUMENT_GROUP_TEMPLATE_ID = '8e36720a436041ea837dc543ec00a3bc3559df45';
+    private const DOCUMENT_GROUP_TEMPLATE_ID = '422444d27b8c4d2eac2bb4a093048bc4d3fe03b9';
 
+    /**
+     * Render and return the index HTML view for the sample.
+     *
+     * @param Request $request The incoming HTTP request.
+     * @return Response The HTTP response containing the rendered HTML view with Content-Type `text/html` and status code 200.
+     */
     public function handleGet(Request $request): Response
     {
         return new Response(
@@ -77,18 +83,18 @@ class SampleController implements SampleControllerInterface
         }
     }
 
+    /**
+     * Prepare a document group from a template, merge provided customer and company names into the group's documents, and send an invite to the given email.
+     *
+     * @param Request $request Incoming HTTP request containing 'customer_name', 'company_name', and 'email'.
+     * @param ApiClient $apiClient API client used to perform SignNow operations.
+     * @return JsonResponse On success: JSON with `success: true` and `document_group_id`. On failure: JSON with `success: false` and error details (returned with a 500 status for internal failures).
+     */
     private function prepareDocumentGroup(Request $request, ApiClient $apiClient): JsonResponse
     {
         $customerName = $request->input('customer_name');
         $companyName = $request->input('company_name');
         $email = $request->input('email');
-
-        if (!$customerName || !$companyName || !$email) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Customer name, company name and email are required'
-            ], 400);
-        }
 
         // 1. Create Document Group from Template
         $dgResponse = $this->createDocumentGroupFromTemplate($apiClient);
@@ -160,16 +166,18 @@ class SampleController implements SampleControllerInterface
     }
 
     /**
-     * Process merge fields by adding permanent text elements to documents.
-     *
-     * This method processes merge fields (CustomerName and CompanyName) by creating
-     * permanent text elements that become part of the document itself. These text
-     * elements are read-only and cannot be modified by signers, making them
-     * permanent part of the document content.
-     *
-     * The text elements are positioned at the same coordinates as the original
-     * merge fields, effectively converting them into non-editable text content.
-     */
+         * Convert merge fields in each document into permanent, non-editable text elements using the provided customer and company names.
+         *
+         * For each document in the group, existing non-merge fields are preserved and identified merge fields
+         * (CustomerName, CustomerFN, Customer, CompanyName, Company) are replaced by positioned text elements
+         * containing the corresponding provided values.
+         *
+         * @param \SignNow\Api\ApiClient $apiClient API client used to send document requests.
+         * @param string $documentGroupId Identifier of the document group to process.
+         * @param string $customerName Customer name to insert into merge fields.
+         * @param string $companyName Company name to insert into merge fields.
+         * @return array ['success' => true] on successful processing.
+         */
     private function processMergeFields(
         ApiClient $apiClient,
         string $documentGroupId,
@@ -190,7 +198,10 @@ class SampleController implements SampleControllerInterface
 
             // Get coordinates from existing fields
             $customerNameField = null;
+            $customerFNField = null;
+            $customerField = null;
             $companyNameField = null;
+            $companyField = null;
 
             foreach ($documentData->getFields() as $field) {
                 /** @var \SignNow\Api\Document\Response\Data\Field $field */
@@ -199,6 +210,12 @@ class SampleController implements SampleControllerInterface
                     $customerNameField = $field;
                 } elseif ($fieldName === 'CompanyName') {
                     $companyNameField = $field;
+                } elseif ($fieldName === 'Company') {
+                    $companyField = $field;
+                } elseif ($fieldName === 'CustomerFN') {
+                    $customerFNField = $field;
+                } elseif ($fieldName === 'Customer') {
+                    $customerField = $field;
                 } else {
                     // Create a new Field object for the request using data from response field
                     $fieldAttributes = $field->getJsonAttributes()->toArray();
@@ -213,6 +230,40 @@ class SampleController implements SampleControllerInterface
             // Add customer name text at field coordinates if field exists
             if ($customerNameField) {
                 $fieldCoords = $customerNameField->getJsonAttributes();
+                $textCollection->add(new Text(
+                    x: $fieldCoords->getX(),
+                    y: $fieldCoords->getY(),
+                    size: $fieldCoords->getSize() ?? 25,
+                    width: $fieldCoords->getWidth(),
+                    height: $fieldCoords->getHeight(),
+                    subtype: 'text',
+                    pageNumber: $fieldCoords->getPageNumber(),
+                    data: $customerName,
+                    font: 'Arial',
+                    lineHeight: $fieldCoords->getSize() ?? 25
+                ));
+            }
+
+            // Add customer name text at field coordinates if field exists
+            if ($customerFNField) {
+                $fieldCoords = $customerFNField->getJsonAttributes();
+                $textCollection->add(new Text(
+                    x: $fieldCoords->getX(),
+                    y: $fieldCoords->getY(),
+                    size: $fieldCoords->getSize() ?? 25,
+                    width: $fieldCoords->getWidth(),
+                    height: $fieldCoords->getHeight(),
+                    subtype: 'text',
+                    pageNumber: $fieldCoords->getPageNumber(),
+                    data: $customerName,
+                    font: 'Arial',
+                    lineHeight: $fieldCoords->getSize() ?? 25
+                ));
+            }
+
+            // Add customer name text at field coordinates if field exists
+            if ($customerField) {
+                $fieldCoords = $customerField->getJsonAttributes();
                 $textCollection->add(new Text(
                     x: $fieldCoords->getX(),
                     y: $fieldCoords->getY(),
@@ -244,6 +295,23 @@ class SampleController implements SampleControllerInterface
                 ));
             }
 
+            // Add company name text at field coordinates if field exists
+            if ($companyField) {
+                $fieldCoords = $companyField->getJsonAttributes();
+                $textCollection->add(new Text(
+                    x: $fieldCoords->getX(),
+                    y: $fieldCoords->getY(),
+                    size: $fieldCoords->getSize() ?? 20,
+                    width: $fieldCoords->getWidth(),
+                    height: $fieldCoords->getHeight(),
+                    subtype: 'text',
+                    pageNumber: $fieldCoords->getPageNumber(),
+                    data: $companyName,
+                    font: 'Arial',
+                    lineHeight: $fieldCoords->getSize() ?? 20
+                ));
+            }
+
             // Create DocumentPut request with empty fields and text elements
             $documentPutRequest = new DocumentPut(
                 fields: $fieldCollection,
@@ -257,6 +325,17 @@ class SampleController implements SampleControllerInterface
         return ['success' => true];
     }
 
+    /**
+     * Sends an invitation to a single email for all documents in the specified document group.
+     *
+     * The method constructs invite actions (one per document) and a single invite email using
+     * the first recipient role defined on the document group, then posts a group invite via the API.
+     *
+     * @param ApiClient $apiClient API client used to send the invite.
+     * @param string $documentGroupId The ID of the document group to invite against.
+     * @param string $email The recipient email address to send the invite to.
+     * @return array An associative array with `success` (bool). On failure (no recipients) it also includes a `message` key explaining the error.
+     */
     private function sendInvite(ApiClient $apiClient, string $documentGroupId, string $email): array
     {
         // Get document group to find documents
@@ -271,39 +350,30 @@ class SampleController implements SampleControllerInterface
             return ['success' => false, 'message' => 'No recipients found in document group'];
         }
 
-        // Create invite actions and emails for each recipient and document
+        // Create invite actions and emails for the recipient and documents
         $inviteActions = [];
         $inviteEmails = [];
-        foreach ($recipients as $recipient) {
-            // Assign email based on recipient role/name
-            $emailToUse = $email; // Default to form email
-            if ($recipient->getName() === 'Prepare Contract') {
-                $emailToUse = $email; // Use form email for "Prepare Contract"
-            } elseif ($recipient->getName() === 'Customer to Sign') {
-                // Use config email for "Customer to Sign"
-                $emailToUse = config('signnow.api.signer_email');
-            }
 
-            // Create invite email for this recipient
-            $inviteEmails[] = new InviteEmail(
-                email: $emailToUse,
-                subject: 'Review and sign documents',
-                message: 'Please review and sign the documents',
-                expirationDays: 30
+        // Get the first (and only) recipient
+        $recipient = $recipients[0];
+
+        // Create invite email for this recipient
+        $inviteEmails[] = new InviteEmail(
+            email: $email,
+            subject: 'Review and sign documents',
+            message: 'Please review and sign the documents',
+            expirationDays: 30
+        );
+
+        foreach ($documentGroupGetResponse->getDocuments() as $document) {
+            $inviteActions[] = new InviteAction(
+                email: $email,
+                roleName: $recipient->getName(),
+                action: 'sign',
+                documentId: $document->getId(),
+                allowReassign: '0',
+                declineBySignature: '0'
             );
-
-            foreach ($documentGroupGetResponse->getDocuments() as $document) {
-                $inviteActions[] = new InviteAction(
-                    email: $emailToUse,
-                    roleName: $recipient->getName(),
-                    action: 'sign',
-                    documentId: $document->getId(),
-                    allowReassign: '0',
-                    declineBySignature: '0',
-                    redirectUri: config('app.url') . '/samples/ISVWithFormAndOneClickSendMergeFields?page=status-page&document_group_id=' . $documentGroupId,
-                    redirectTarget: 'self'
-                );
-            }
         }
 
         $inviteActionCollection = new InviteActionCollection($inviteActions);

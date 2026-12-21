@@ -221,18 +221,16 @@ class SampleController implements SampleControllerInterface
     }
 
     /**
-     * Sends invites to Contract Preparer, HR Manager and Employee for document signing.
+     * Send invites for a document group, construct per-recipient actions and emails, assemble ordered invite steps, and post a GroupInvite request to the API.
      *
-     * Steps performed:
-     * 1. Retrieves document group metadata using `getDocumentGroup()`.
-     * 2. Creates invite actions for each document in the group.
-     * 3. Creates invite emails for all recipients with appropriate subjects and messages.
-     * 4. Creates invite steps with proper ordering - Contract Preparer signs first, then HR Manager, then Employee.
-     * 5. Sends the invite request using `GroupInvitePost`.
+     * Builds invite actions and messages for Contract Preparer, HR Manager, and Employee across all documents in the group, orders the steps according to the signing workflow, sends the assembled invite request using the provided API client, and returns a success indicator.
      *
-     * This function is used immediately after the document group is created.
-     * It sets up the actual signing flow, defining the signing order and
-     * sending email notifications to all participants.
+     * @param ApiClient $apiClient API client used to send the invite request.
+     * @param string $documentGroupId ID of the document group to invite participants to.
+     * @param string $employeeEmail Email address of the employee recipient.
+     * @param string $hrManagerEmail Email address of the HR manager / contract preparer recipient.
+     * @param string $employerEmail Email address of the employer recipient.
+     * @return array An array containing 'success' => true when the invite request has been sent.
      */
     private function sendInvite(
         ApiClient $apiClient,
@@ -254,26 +252,29 @@ class SampleController implements SampleControllerInterface
             'Employer' => $employerEmail,
         ];
 
+        $inviteOrder = [
+            $hrManagerEmail,
+            $employeeEmail,
+            $employerEmail,
+        ];
+
         foreach ($documentGroupGetResponse->getDocuments() as $document) {
             $documentRoles = $this->getDocumentRoles($apiClient, $document->getId());
 
 
             foreach ($roleMappings as $roleName => $email) {
                 if (in_array($roleName, $documentRoles)) {
-                    $inviteActions[] = new InviteAction(
+                    $inviteActions[$email][] = new InviteAction(
                         email: $email,
                         roleName: $roleName,
                         action: 'sign',
                         documentId: $document->getId(),
                         allowReassign: '0',
                         declineBySignature: '0',
-                        redirectUri: config('app.url') . '/samples/HROnboardingSystem?page=status-page&document_group_id='
-                        . $documentGroupId,
-                        redirectTarget: 'self'
                     );
                 } else {
                     // If role is not in mappings, assign as viewer
-                    $inviteActions[] = new InviteAction(
+                    $inviteActions[$email][] = new InviteAction(
                         email: $email,
                         roleName: $roleName,
                         action: 'view',
@@ -284,7 +285,7 @@ class SampleController implements SampleControllerInterface
         }
 
         foreach ($roleMappings as $roleName => $email) {
-            $inviteEmails[] = new InviteEmail(
+            $inviteEmails[$email][] = new InviteEmail(
                 email: $email,
                 subject: 'HR Onboarding Documents - Action Required',
                 message: "Please review and sign the onboarding documents as {$roleName}.",
@@ -292,19 +293,22 @@ class SampleController implements SampleControllerInterface
             );
         }
 
-        $inviteActionCollection = new InviteActionCollection($inviteActions);
+        $inviteSteps = [];
 
-        // Create invite emails collection
-        $inviteEmailCollection = new InviteEmailCollection($inviteEmails);
+        foreach ($inviteOrder as $i => $email) {
+            $inviteActionCollection = new InviteActionCollection($inviteActions[$email]);
 
-        // Create invite step
-        $inviteStep = new InviteStep(
-            order: 1,
-            inviteActions: $inviteActionCollection,
-            inviteEmails: $inviteEmailCollection
-        );
+            // Create invite emails collection
+            $inviteEmailCollection = new InviteEmailCollection($inviteEmails[$email]);
 
-        $inviteStepCollection = new InviteStepCollection([$inviteStep]);
+            $inviteSteps[] = new InviteStep(
+                order: $i + 1,
+                inviteActions: $inviteActionCollection,
+                inviteEmails: $inviteEmailCollection
+            );
+        }
+
+        $inviteStepCollection = new InviteStepCollection($inviteSteps);
 
         // Create empty collections
         $ccCollection = new CcCollection([]);

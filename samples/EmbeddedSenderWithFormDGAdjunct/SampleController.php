@@ -190,6 +190,18 @@ class SampleController implements SampleControllerInterface
                     prefilledText: $name
                 ));
             }
+            if (in_array('ProfessorName', $existingFields)) {
+                $fieldValues->add(element: new FieldValue(
+                    fieldName: 'ProfessorName',
+                    prefilledText: $name
+                ));
+            }
+            if (in_array('Text Field 4', $existingFields)) {
+                $fieldValues->add(element: new FieldValue(
+                    fieldName: 'Text Field 4',
+                    prefilledText: $name
+                ));
+            }
 
             // If there are any fields to fill, send the request
             if (!$fieldValues->isEmpty()) {
@@ -202,6 +214,18 @@ class SampleController implements SampleControllerInterface
         return ['success' => true];
     }
 
+    /**
+     * Update a document group's recipients: preserve each recipient's document assignments, set recipient ordering,
+     * and assign emails based on recipient name.
+     *
+     * For recipients named "Contract Preparer" the email is set to an empty string and order 1.
+     * For recipients named "Professor" the email is set to the provided $customerEmail and order 2.
+     * All other recipients are assigned an empty email and order 3.
+     *
+     * @param string $customerEmail The email to assign to the recipient named "Professor".
+     * @param string $preparerEmail The preparer email (accepted but not assigned; "Contract Preparer" receives an empty email).
+     * @return array{success: true} ['success' => true] on successful update.
+     */
     private function updateDocumentGroupRecipients(
         ApiClient $apiClient,
         string $documentGroupId,
@@ -231,14 +255,14 @@ class SampleController implements SampleControllerInterface
             );
 
             // Assign email based on recipient role/name
-            if ($recipientName === 'Recipient 1') {
+            if ($recipientName === 'Contract Preparer') {
                 $updatedRecipients[] = new Recipient(
                     name: $recipientName,
-                    email: $preparerEmail,
+                    email: '',
                     order: 1,
                     documents: $requestDocumentCollection
                 );
-            } elseif ($recipientName === 'Recipient 2') {
+            } elseif ($recipientName === 'Professor') {
                 $updatedRecipients[] = new Recipient(
                     name: $recipientName,
                     email: $customerEmail,

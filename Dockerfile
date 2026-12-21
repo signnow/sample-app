@@ -1,5 +1,6 @@
-FROM php:8.2-fpm
+FROM php:8.4-fpm
 
+COPY --from=composer:2.10.3 /usr/bin/composer /usr/local/bin/composer
 COPY . /app
 
 RUN apt-get update && apt-get install -y \
@@ -13,9 +14,6 @@ RUN apt-get update && apt-get install -y \
         libzip-dev \
         && docker-php-ext-configure gd --with-freetype --with-jpeg \
         && docker-php-ext-install -j$(nproc) gd pdo_mysql exif tidy zip \
-        && curl -sS https://getcomposer.org/installer \
-         | php -- --install-dir=/usr/local/bin --filename=composer --version=2.6.5 \
-        && chmod +x /usr/local/bin/composer \
         && cp -R /app/docker/nginx/* /etc/nginx/ \
         && cp /app/docker/php/app.ini /usr/local/etc/php/conf.d/php.ini \
         && cp /app/docker/supervisor/supervisor.conf /etc/supervisor/conf.d/supervisor.conf \

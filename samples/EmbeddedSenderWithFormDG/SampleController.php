@@ -202,6 +202,18 @@ class SampleController implements SampleControllerInterface
         return ['success' => true];
     }
 
+    /**
+     * Update recipients of a document group to assign emails and ordering based on recipient name.
+     *
+     * Builds a new recipient list from the existing recipients, maps "Contract Preparer" to an empty email with order 1,
+     * "Borrower" to the provided customer email with order 2, and all other recipients to empty emails with order 3,
+     * preserves per-recipient document associations, sends the update to the API, and returns the operation result.
+     *
+     * @param string $documentGroupId The ID of the document group to update.
+     * @param string $customerEmail The email address to assign to the "Borrower" recipient.
+     * @param string $preparerEmail The preparer email (kept for signature; not assigned to "Contract Preparer" by this mapping).
+     * @return array An array with key `success` set to `true` on successful update.
+     */
     private function updateDocumentGroupRecipients(
         ApiClient $apiClient,
         string $documentGroupId,
@@ -231,14 +243,14 @@ class SampleController implements SampleControllerInterface
             );
 
             // Assign email based on recipient role/name
-            if ($recipientName === 'Recipient 1') {
+            if ($recipientName === 'Contract Preparer') {
                 $updatedRecipients[] = new Recipient(
                     name: $recipientName,
-                    email: $preparerEmail,
+                    email: '',
                     order: 1,
                     documents: $requestDocumentCollection
                 );
-            } elseif ($recipientName === 'Recipient 2') {
+            } elseif ($recipientName === 'Borrower') {
                 $updatedRecipients[] = new Recipient(
                     name: $recipientName,
                     email: $customerEmail,

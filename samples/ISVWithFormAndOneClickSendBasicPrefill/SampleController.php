@@ -198,6 +198,16 @@ class SampleController implements SampleControllerInterface
         return ['success' => true];
     }
 
+    /**
+     * Sends signing invites to a recipient for every document in the specified document group.
+     *
+     * Builds and submits a group invite that targets each document in the group and associates the provided recipient email with the sign action.
+     *
+     * @param ApiClient $apiClient Client used to call the SignNow API.
+     * @param string $documentGroupId Identifier of the document group to invite the recipient to.
+     * @param string $email Recipient email address to receive the invites.
+     * @return array Returns `['success' => true]` on successful invite submission.
+     */
     private function sendInvite(ApiClient $apiClient, string $documentGroupId, string $email): array
     {
         // Get document group to find documents
@@ -213,8 +223,6 @@ class SampleController implements SampleControllerInterface
                 documentId: $document->getId(),
                 allowReassign: '0',
                 declineBySignature: '0',
-                redirectUri: config('app.url') . '/samples/ISVWithFormAndOneClickSendBasicPrefill?page=status-page&document_group_id=' . $documentGroupId,
-                redirectTarget: 'self'
             );
         }
 

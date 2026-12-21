@@ -1,4 +1,4 @@
-# Upload Embedded Sender
+# Embedded Sender without Form (File)
 
 This sample demonstrates uploading a PDF file to SignNow and creating an embedded sending link for document preparation and sending.
 

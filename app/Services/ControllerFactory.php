@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Exceptions\SampleNotFound;
 use App\Http\Controllers\SampleControllerInterface;
+use Illuminate\Config\Repository;
 
 class ControllerFactory
 {
@@ -20,6 +21,10 @@ class ControllerFactory
             throw new SampleNotFound();
         }
         $className = 'Samples\\' . $sampleName . '\SampleController';
+
+        if (!class_exists($className)) {
+            throw new SampleNotFound();
+        }
 
         $ctrl = new $className();
 
